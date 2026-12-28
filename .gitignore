@@ -1,0 +1,11 @@
+.dotnet/
+**/bin/
+**/obj/
+**/node_modules/
+**/.next/
+.env
+appsettings.Development.json
+docker-compose.override.yml
+docs/
+*.user
+.DS_Store

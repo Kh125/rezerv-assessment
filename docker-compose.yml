@@ -1,0 +1,52 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: rezerv
+      MYSQL_USER: rezerv
+      MYSQL_PASSWORD: rezerv
+      MYSQL_ROOT_PASSWORD: rootpassword
+    ports: ["3306:3306"]
+    volumes: ["mysql-data:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: "Server=mysql;Port=3306;Database=rezerv;User=rezerv;Password=rezerv"
+      Redis__Connection: "redis:6379"
+      TwoC2P__MerchantId: "${TWOC2P_MERCHANT_ID:-}"
+      TwoC2P__SecretKey: "${TWOC2P_SECRET_KEY:-}"
+      TwoC2P__BaseUrl: "${TWOC2P_BASE_URL:-https://sandbox-pgw.2c2p.com/payment/4.3}"
+      Checkout__FrontendBaseUrl: "${FRONTEND_BASE_URL:-http://localhost:3000}"
+      # Public tunnel URL for 2C2P webhooks (ngrok / Cloudflare Tunnel).
+      Checkout__BackendBaseUrl: "${BACKEND_BASE_URL:-http://localhost:8080}"
+    ports: ["8080:8080"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: "${NEXT_PUBLIC_API_URL:-http://localhost:8080}"
+    ports: ["3000:3000"]
+    depends_on: [api]
+
+volumes:
+  mysql-data:
